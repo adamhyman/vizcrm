@@ -2,6 +2,7 @@ from django import forms
 from django.contrib import admin
 
 from apps.catalog.models import Product
+from apps.stores.admin_scoping import CompanyLimitedAdmin
 
 from .models import Order, OrderEvent, OrderIssue, OrderItem, OrderPhoto
 from .services import NewItem, OrderError, add_item, check_new_item
@@ -104,6 +105,13 @@ class OrderPhotoInline(admin.TabularInline):
     fields = ('image', 'item', 'caption', 'uploaded_by', 'uploaded_at')
     readonly_fields = ('uploaded_at',)
 
+    def get_formset(self, request, obj=None, **kwargs):
+        formset = super().get_formset(request, obj, **kwargs)
+        # A photo can only be of an item on this order.
+        items = formset.form.base_fields['item']
+        items.queryset = items.queryset.filter(order=obj)
+        return formset
+
 
 class OrderEventInline(admin.TabularInline):
     model = OrderEvent
@@ -117,7 +125,8 @@ class OrderEventInline(admin.TabularInline):
 
 
 @admin.register(Order)
-class OrderAdmin(admin.ModelAdmin):
+class OrderAdmin(CompanyLimitedAdmin, admin.ModelAdmin):
+    company_fields = {'store': 'company', 'customer': 'company'}
     list_display = ('number', 'customer', 'status', 'express', 'due_at', 'rack', 'total', 'store', 'created_at')
     list_filter = ('store', 'status', 'type', 'express', ('deleted_at', admin.EmptyFieldListFilter))
     search_fields = ('number', 'customer__first_name', 'customer__last_name', 'customer__phone_digits')

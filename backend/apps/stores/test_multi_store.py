@@ -124,6 +124,23 @@ class StorePriceTests(MultiStoreFixture):
         rows = self.get('/api/products/', self.downtown).json()
         self.assertEqual([(r['name'], r['available_here']) for r in rows], [('Suit', True)])
 
+    def test_store_setting_must_be_for_the_products_company(self):
+        from django.core.exceptions import ValidationError
+
+        elsewhere = create_store('Elsewhere')
+        with self.assertRaises(ValidationError):
+            StoreProduct(store=elsewhere, product=self.suit, price=D('5.00')).full_clean()
+        StoreProduct(store=self.uptown, product=self.suit, price=D('5.00')).full_clean()
+
+    def test_admin_only_offers_the_products_companys_stores(self):
+        from apps.accounts.models import User
+
+        create_store('Elsewhere')
+        self.client.force_login(User.objects.create_superuser('boss', 'b@example.com', 'pw', company=self.company))
+        html = self.client.get(f'/admin/catalog/product/{self.suit.pk}/change/').content.decode()
+        self.assertIn('>Uptown</option>', html)
+        self.assertNotIn('>Elsewhere</option>', html)
+
     def test_store_products_api(self):
         response = self.post('/api/store-products/', {'product': self.suit.pk, 'price': '11.00'}, self.uptown)
         self.assertEqual(response.status_code, 201, response.json())

@@ -1,5 +1,6 @@
 from decimal import ROUND_HALF_UP, Decimal
 
+from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
 
@@ -187,3 +188,7 @@ class StoreProduct(models.Model):
 
     def __str__(self):
         return f'{self.store}: {self.product}'
+
+    def clean(self):
+        if self.store_id and self.product_id and self.store.company_id != self.product.section.company_id:
+            raise ValidationError({'store': f'{self.store} belongs to a different company than {self.product}.'})

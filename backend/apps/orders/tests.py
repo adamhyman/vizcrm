@@ -9,7 +9,7 @@ from rest_framework.test import APIClient
 from apps.catalog.models import PriceList, PriceListItem, Product, Section, Upcharge
 from apps.contacts.models import Customer
 from apps.stores.models import Store, TaxRate
-from apps.stores.testing import create_staff, create_store
+from apps.stores.testing import create_staff, create_store, form_data
 
 from .models import Order, OrderEvent, OrderIssue, OrderRevision
 from .services import (
@@ -637,49 +637,6 @@ class OrderApiTests(OrdersFixture):
         body = self.client.get('/api/orders/garment-options/').json()
         self.assertIn({'name': 'Navy', 'hex': '#000080'}, body['colors'])
         self.assertEqual((body['max_choices']['colors'], body['max_choices']['damages']), (2, 3))
-
-
-def form_data(html):
-    """The fields a browser would submit for the page's form, as {name: value(s)}."""
-    from html.parser import HTMLParser
-
-    class Fields(HTMLParser):
-        def __init__(self):
-            super().__init__()
-            self.data, self.select, self.textarea = {}, None, None
-
-        def handle_starttag(self, tag, attrs):
-            attrs = dict(attrs)
-            name = attrs.get('name')
-            if tag == 'input' and name and attrs.get('type') not in ('submit', 'file', 'button'):
-                if attrs.get('type') in ('checkbox', 'radio') and 'checked' not in attrs:
-                    return
-                self.data[name] = attrs.get('value', 'on' if attrs.get('type') == 'checkbox' else '')
-            elif tag == 'select' and name:
-                self.select = name
-                self.data.setdefault(name, [] if 'multiple' in attrs else '')
-            elif tag == 'option' and self.select and 'selected' in attrs:
-                if isinstance(self.data[self.select], list):
-                    self.data[self.select].append(attrs.get('value', ''))
-                else:
-                    self.data[self.select] = attrs.get('value', '')
-            elif tag == 'textarea' and name:
-                self.textarea = name
-                self.data[name] = ''
-
-        def handle_data(self, text):
-            if self.textarea:
-                self.data[self.textarea] += text
-
-        def handle_endtag(self, tag):
-            if tag == 'select':
-                self.select = None
-            elif tag == 'textarea':
-                self.textarea = None
-
-    parser = Fields()
-    parser.feed(html)
-    return {name: value.strip('\n') if isinstance(value, str) else value for name, value in parser.data.items()}
 
 
 class AddItemTests(OrdersFixture):

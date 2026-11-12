@@ -1,10 +1,13 @@
 from django.contrib import admin
 
+from apps.stores.admin_scoping import CompanyLimitedAdmin
+
 from .models import BusinessAccount, Customer, CustomerGroup
 
 
 @admin.register(Customer)
-class CustomerAdmin(admin.ModelAdmin):
+class CustomerAdmin(CompanyLimitedAdmin, admin.ModelAdmin):
+    company_fields = {'home_store': 'company', 'business': 'company', 'price_list': 'company', 'groups': 'company'}
     list_display = ('full_name', 'phone', 'email', 'city', 'business', 'company', 'created_at')
     list_filter = ('company', 'home_store', 'business', 'groups', 'marketing_opt_in')
     search_fields = ('first_name', 'last_name', 'phone_digits', 'email', 'street_address')
@@ -24,7 +27,8 @@ class CustomerAdmin(admin.ModelAdmin):
 
 
 @admin.register(BusinessAccount)
-class BusinessAccountAdmin(admin.ModelAdmin):
+class BusinessAccountAdmin(CompanyLimitedAdmin, admin.ModelAdmin):
+    company_fields = {'price_list': 'company'}
     list_display = ('name', 'contact_name', 'phone', 'company', 'active')
     list_filter = ('company', 'active')
     search_fields = ('name', 'contact_name')
