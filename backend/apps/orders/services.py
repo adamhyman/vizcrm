@@ -51,17 +51,14 @@ def _upcharge_amounts(upcharges, base):
     ]
 
 
-def _priced_item(new, overrides, express, settings, store):
-    """An unsaved OrderItem with its price worked out from a NewItem.
-
-    `settings` are the store's own product prices ({product_id: StoreProduct}).
-    """
+def _priced_item(new, overrides, express, store):
+    """An unsaved OrderItem with its price worked out from a NewItem."""
     product = new.product
     if product is None:
         unit = new.price
         pieces = 1
     else:
-        unit = unit_price(product, store, overrides, settings.get(product.pk)).for_order(express)
+        unit = unit_price(product, store, overrides).for_order(express)
         pieces = product.pieces_per_unit
     base = _base_price(product, unit, new.weight)
     upcharges = _upcharge_amounts([
@@ -184,7 +181,7 @@ def _save_items(order, new_items):
     for new in new_items:
         _check_sellable(order, new, settings)
     overrides = price_list_overrides(order.price_list)
-    items = [_priced_item(new, overrides, order.express, settings, order.store) for new in new_items]
+    items = [_priced_item(new, overrides, order.express, order.store) for new in new_items]
     for item in items:
         item.order = order
     order.items.all().delete()
@@ -269,9 +266,7 @@ def check_new_item(order, new):
 def add_item(order, user, new):
     """Add one item to an order, priced with its store, price list, express and discount."""
     check_new_item(order, new)
-    item = _priced_item(
-        new, price_list_overrides(order.price_list), order.express, store_settings(order.store), order.store
-    )
+    item = _priced_item(new, price_list_overrides(order.price_list), order.express, order.store)
     item.order = order
     item.save()
     old_total = order.total

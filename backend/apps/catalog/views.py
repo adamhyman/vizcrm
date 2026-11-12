@@ -46,7 +46,8 @@ class SectionViewSet(CompanyScopedViewSet):
 class ProductViewSet(CompanyScopedViewSet):
     """The company's products, with prices and availability at the current store.
 
-    Pass ?price_list=<id> to get effective prices for that list.
+    Pass ?price_list=<id> to get effective prices for that list; otherwise they are for
+    the store's default price list.
     Filters: ?section=<id>, ?active=true|false, ?search=<text>, ?available_here=true|false.
     """
 
@@ -82,6 +83,8 @@ class ProductViewSet(CompanyScopedViewSet):
                 PriceList.objects.prefetch_related('items'), pk=price_list_id, company=self.request.company
             )
             context['price_overrides'] = price_list_overrides(price_list)
+        elif hasattr(self.request, 'store'):
+            context['price_overrides'] = price_list_overrides(self.request.store.default_price_list)
         return context
 
     @action(detail=False, methods=['post'], url_path='bulk-update')
@@ -138,9 +141,9 @@ class UpchargeViewSet(CompanyScopedViewSet):
 
 @extend_schema_view(list=extend_schema(parameters=[OpenApiParameter('product', int)]))
 class StoreProductViewSet(StoreScopedViewSet):
-    """The current store's own product prices and products it doesn't sell. Filter with ?product=<id>.
+    """Products the current store doesn't sell. Filter with ?product=<id>.
 
-    Blank prices fall back to the product's; price lists still win over these.
+    A store's own prices go on its default price list.
     """
 
     queryset = StoreProduct.objects.select_related('product')

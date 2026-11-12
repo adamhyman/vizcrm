@@ -16,7 +16,7 @@ class ProductSerializer(serializers.ModelSerializer):
     section = CompanyScopedPrimaryKeyField(queryset=Section.objects.all())
     # Empty means the product can be ordered on every price list.
     price_lists = CompanyScopedPrimaryKeyField(queryset=PriceList.objects.all(), many=True, required=False)
-    # Prices at the current store, after the price list chosen with ?price_list=, if any.
+    # Prices at the current store on the price list chosen with ?price_list=, else the store's default list.
     effective_price = serializers.SerializerMethodField()
     effective_express_price = serializers.SerializerMethodField()
     # Whether the current store sells it.
@@ -37,7 +37,7 @@ class ProductSerializer(serializers.ModelSerializer):
 
     def _unit_price(self, product):
         store = self.context['request'].store
-        return unit_price(product, store, self.context.get('price_overrides'), self._store_setting(product))
+        return unit_price(product, store, self.context.get('price_overrides'))
 
     def get_available_here(self, product) -> bool:
         setting = self._store_setting(product)
@@ -83,13 +83,13 @@ class PriceListItemSerializer(serializers.ModelSerializer):
 
 
 class StoreProductSerializer(serializers.ModelSerializer):
-    """The current store's own price for a product, or that it doesn't sell it."""
+    """Whether the current store sells a product."""
 
     product = CompanyScopedPrimaryKeyField(queryset=Product.objects.all(), company_lookup='section__company')
 
     class Meta:
         model = StoreProduct
-        fields = ['id', 'product', 'price', 'express_price', 'available']
+        fields = ['id', 'product', 'available']
 
     def validate_product(self, product):
         existing = StoreProduct.objects.filter(store=self.context['request'].store, product=product)

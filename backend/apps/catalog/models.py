@@ -103,7 +103,7 @@ class Product(models.Model):
 
 
 class PriceList(models.Model):
-    """A named set of price overrides, e.g. for a business account or a customer group."""
+    """A named set of price overrides, e.g. for a store, a business account or a customer group."""
 
     company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name='price_lists')
     name = models.CharField(max_length=60)
@@ -139,6 +139,10 @@ class PriceListItem(models.Model):
     def __str__(self):
         return f'{self.price_list}: {self.product} {self.price}'
 
+    def clean(self):
+        if self.price_list_id and self.price_list.is_default:
+            raise ValidationError("The default price list uses the products' own prices; edit the product instead.")
+
 
 class Upcharge(models.Model):
     """An optional extra charge added to an item at order entry (stain treatment, leather…)."""
@@ -168,17 +172,10 @@ class Upcharge(models.Model):
 
 
 class StoreProduct(models.Model):
-    """One store's own price for a product, or that the store doesn't sell it.
-
-    Blank prices fall back to the product's. Price lists still win over these.
-    """
+    """That a store doesn't sell a product. A store's own prices go on its default price list."""
 
     store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name='product_settings')
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='store_settings')
-    price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True, validators=NON_NEGATIVE)
-    express_price = models.DecimalField(
-        max_digits=10, decimal_places=2, null=True, blank=True, validators=NON_NEGATIVE
-    )
     available = models.BooleanField(default=True, help_text='Untick if this store does not sell the product.')
 
     class Meta:

@@ -151,7 +151,8 @@ class Store(models.Model):
     turnaround_excluded_weekdays = models.JSONField(default=list, blank=True, validators=[validate_weekdays])
 
     # Pricing
-    # For customers with no price list of their own (or from their business). Blank means product prices.
+    # The store's own prices: used for customers with no price list of their own (or from their
+    # business). Blank means product prices.
     default_price_list = models.ForeignKey(
         'catalog.PriceList', on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
     )

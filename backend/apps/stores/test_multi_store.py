@@ -7,7 +7,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from apps.catalog.models import PriceList, PriceListItem, Product, Section, StoreProduct
-from apps.catalog.services import store_settings, unit_price
+from apps.catalog.services import unit_price
 from apps.contacts.models import Customer
 from apps.orders.services import NewItem, OrderError, create_order
 
@@ -81,14 +81,12 @@ class SharedDataTests(MultiStoreFixture):
 
 
 class StorePriceTests(MultiStoreFixture):
-    def test_store_price_and_express_fall_back_separately(self):
-        StoreProduct.objects.create(store=self.uptown, product=self.suit, price=D('12.00'))
-        setting = store_settings(self.uptown)[self.suit.pk]
-        prices = unit_price(self.suit, self.uptown, store_setting=setting)
-        self.assertEqual((prices.price, prices.express_price), (D('12.00'), D('18.00')))
-        setting.express_price = D('20.00')
-        self.assertEqual(unit_price(self.suit, self.uptown, store_setting=setting).express_price, D('20.00'))
-        self.assertEqual(unit_price(self.suit, self.downtown).price, D('10.00'))
+    def store_price(self, store, product, price):
+        """Give `store` its own price for `product`, on its default price list."""
+        if store.default_price_list is None:
+            store.default_price_list = PriceList.objects.create(company=self.company, name=store.name)
+            store.save()
+        return PriceListItem.objects.create(price_list=store.default_price_list, product=product, price=price)
 
     def test_express_multiplier_is_store_specific(self):
         self.uptown.express_multiplier = D('2.00')
@@ -104,16 +102,26 @@ class StorePriceTests(MultiStoreFixture):
         )
 
     def test_orders_use_the_stores_price(self):
-        StoreProduct.objects.create(store=self.uptown, product=self.suit, price=D('12.00'))
+        self.store_price(self.uptown, self.suit, D('12.00'))
         self.assertEqual(create_order(self.downtown, self.owner, self.jane, [NewItem(self.suit)]).subtotal, D('10.00'))
         self.assertEqual(create_order(self.uptown, self.owner, self.jane, [NewItem(self.suit)]).subtotal, D('12.00'))
 
-    def test_price_list_wins_over_store_price(self):
+    def test_products_show_the_stores_price(self):
+        self.store_price(self.uptown, self.suit, D('12.00'))
+        prices = {
+            store.name: self.get('/api/products/', store).json()[0]['effective_price']
+            for store in (self.downtown, self.uptown)
+        }
+        self.assertEqual(prices, {'Downtown': '10.00', 'Uptown': '12.00'})
+
+    def test_customers_price_list_replaces_the_stores(self):
         hotel = PriceList.objects.create(company=self.company, name='Hotel')
+        self.store_price(self.uptown, self.suit, D('12.00'))
+        self.jane.price_list = hotel
+        self.jane.save()
+        self.assertEqual(create_order(self.uptown, self.owner, self.jane, [NewItem(self.suit)]).subtotal, D('10.00'))
         PriceListItem.objects.create(price_list=hotel, product=self.suit, price=D('8.00'))
-        StoreProduct.objects.create(store=self.uptown, product=self.suit, price=D('12.00'))
-        order = create_order(self.uptown, self.owner, self.jane, [NewItem(self.suit)], price_list=hotel)
-        self.assertEqual(order.subtotal, D('8.00'))
+        self.assertEqual(create_order(self.uptown, self.owner, self.jane, [NewItem(self.suit)]).subtotal, D('8.00'))
 
     def test_products_a_store_does_not_sell(self):
         StoreProduct.objects.create(store=self.uptown, product=self.suit, available=False)
@@ -129,8 +137,8 @@ class StorePriceTests(MultiStoreFixture):
 
         elsewhere = create_store('Elsewhere')
         with self.assertRaises(ValidationError):
-            StoreProduct(store=elsewhere, product=self.suit, price=D('5.00')).full_clean()
-        StoreProduct(store=self.uptown, product=self.suit, price=D('5.00')).full_clean()
+            StoreProduct(store=elsewhere, product=self.suit, available=False).full_clean()
+        StoreProduct(store=self.uptown, product=self.suit, available=False).full_clean()
 
     def test_admin_only_offers_the_products_companys_stores(self):
         from apps.accounts.models import User
@@ -142,11 +150,11 @@ class StorePriceTests(MultiStoreFixture):
         self.assertNotIn('>Elsewhere</option>', html)
 
     def test_store_products_api(self):
-        response = self.post('/api/store-products/', {'product': self.suit.pk, 'price': '11.00'}, self.uptown)
+        response = self.post('/api/store-products/', {'product': self.suit.pk, 'available': False}, self.uptown)
         self.assertEqual(response.status_code, 201, response.json())
-        self.assertEqual(self.get('/api/products/', self.uptown).json()[0]['effective_price'], '11.00')
-        self.assertEqual(self.get('/api/products/', self.downtown).json()[0]['effective_price'], '10.00')
-        again = self.post('/api/store-products/', {'product': self.suit.pk, 'price': '9.00'}, self.uptown)
+        self.assertFalse(self.get('/api/products/', self.uptown).json()[0]['available_here'])
+        self.assertTrue(self.get('/api/products/', self.downtown).json()[0]['available_here'])
+        again = self.post('/api/store-products/', {'product': self.suit.pk, 'available': True}, self.uptown)
         self.assertEqual(again.status_code, 400)
         self.assertEqual(self.get('/api/store-products/', self.downtown).json(), [])
 

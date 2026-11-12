@@ -1,5 +1,6 @@
 from decimal import Decimal as D
 
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -44,6 +45,11 @@ class UnitPriceTests(CatalogFixture):
 
     def test_default_price_list_has_no_overrides(self):
         self.assertEqual(price_list_overrides(self.default_list), {})
+
+    def test_default_price_list_takes_no_prices(self):
+        with self.assertRaises(ValidationError):
+            PriceListItem(price_list=self.default_list, product=self.suit, price=D('9.00')).full_clean()
+        PriceListItem(price_list=self.hotel, product=self.shirt, price=D('9.00')).full_clean()
 
     def test_for_order(self):
         prices = unit_price(self.suit, self.store)

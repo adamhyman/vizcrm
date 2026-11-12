@@ -13,7 +13,7 @@ Coverage: all 113 screenshots reviewed.
 | Concept | Notes |
 |---|---|
 | **Company** | Name and primary contact details (contact, phone, email, website). Owns one or more stores, which share its catalog (sections, products, price lists, upcharges) and customers. Order numbers count across the company. |
-| **Store** | Name, address, phone, tax ID, hours, shifts, turnaround and order settings, including its express-price multiplier; its own orders. Can set its own price for a product or not sell it. |
+| **Store** | Name, address, phone, tax ID, hours, shifts, turnaround and order settings, including its express-price multiplier; its own orders. Can have its own prices (its default price list) and not sell a product. |
 | **Station** | A till/register in a store (e.g. "Station 1"). Cash-ups are per station. |
 | **Section** | Top-level product grouping and order-entry tab: Dry Cleaning, Laundry, Pressed/Ironed, Repairs, Alterations, Retail. |
 | **Product** | A sellable item in a section (Suit, Duvet, Laundry per lb…). |

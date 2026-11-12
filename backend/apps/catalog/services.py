@@ -23,30 +23,24 @@ def price_list_overrides(price_list):
 
 
 def store_settings(store):
-    """{product_id: StoreProduct} for a store's own prices and availability; empty for None."""
+    """{product_id: StoreProduct} for the products a store has availability settings for; empty for None."""
     if store is None:
         return {}
     return {s.product_id: s for s in StoreProduct.objects.filter(store=store)}
 
 
-def unit_price(product, store, overrides=None, store_setting=None):
+def unit_price(product, store, overrides=None):
     """Effective per-unit prices for a product.
 
-    A price-list override wins; otherwise the store's own price (`store_setting`, a
-    StoreProduct) and then the product's. Each of price and express price falls back
-    on its own, and express is price × the store's express multiplier when no
-    explicit express price is set anywhere.
+    A price-list override wins; otherwise the product's own price. Express is
+    price × the store's express multiplier when no explicit express price is set.
     """
     multiplier = store.express_multiplier
     item = (overrides or {}).get(product.pk)
     if item is not None:
         express = item.express_price if item.express_price is not None else money(item.price * multiplier)
         return UnitPrice(item.price, express)
-    price, express = product.price, product.express_price
-    if store_setting is not None:
-        price = store_setting.price if store_setting.price is not None else price
-        express = store_setting.express_price if store_setting.express_price is not None else express
-    return UnitPrice(price, express if express is not None else money(price * multiplier))
+    return UnitPrice(product.price, product.default_express_price(store))
 
 
 # --- Bulk update -------------------------------------------------------------

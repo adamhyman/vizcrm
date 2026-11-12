@@ -15,9 +15,9 @@ class SectionAdmin(admin.ModelAdmin):
 class StoreProductInline(CompanyLimitedInline, admin.TabularInline):
     model = StoreProduct
     extra = 0
-    verbose_name = 'store price / availability'
-    verbose_name_plural = 'store prices / availability'
-    # Only the product's own company's stores can price or hide it.
+    verbose_name = 'store availability'
+    verbose_name_plural = 'store availability'
+    # Only the product's own company's stores can hide it.
     company_fields = {'store': 'company'}
 
 

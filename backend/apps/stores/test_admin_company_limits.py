@@ -76,10 +76,10 @@ class AdminCompanyLimitTests(TestCase):
         self.assertEqual(self.submit(url, price_lists=[self.our_list.pk], **fields).status_code, 302)
         self.assertEqual(list(Product.objects.get(name='Coat').price_lists.all()), [self.our_list])
 
-    def test_new_product_store_price_must_be_for_its_company(self):
+    def test_new_product_store_availability_must_be_for_its_company(self):
         url = '/admin/catalog/product/add/'
         fields = {'name': 'Coat', 'section': self.section.pk, 'price': '15.00', 'store_settings-TOTAL_FORMS': '1',
-                  'store_settings-0-price': '20.00', 'store_settings-0-available': 'on'}
+                  'store_settings-0-available': 'on'}
         self.assert_refused(self.submit(url, **fields, **{'store_settings-0-store': self.their_store.pk}))
         self.assertEqual(self.submit(url, **fields, **{'store_settings-0-store': self.store.pk}).status_code, 302)
         self.assertEqual(StoreProduct.objects.get(product__name='Coat').store, self.store)
