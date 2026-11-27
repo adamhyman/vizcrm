@@ -8,7 +8,8 @@ from .models import BusinessAccount, Customer, CustomerGroup
 @admin.register(Customer)
 class CustomerAdmin(CompanyLimitedAdmin, admin.ModelAdmin):
     company_fields = {'home_store': 'company', 'business': 'company', 'price_list': 'company', 'groups': 'company'}
-    list_display = ('full_name', 'phone', 'email', 'city', 'business', 'company', 'created_at')
+    list_display = ('id', 'full_name', 'phone', 'email', 'city', 'business', 'company', 'created_at')
+    list_display_links = ('id', 'full_name')
     list_filter = ('company', 'home_store', 'business', 'groups', 'marketing_opt_in')
     search_fields = ('first_name', 'last_name', 'phone_digits', 'email', 'street_address')
     autocomplete_fields = ('business',)

@@ -2,6 +2,7 @@
 
 from decimal import Decimal as D
 
+from django.contrib import admin
 from django.test import TestCase
 
 from apps.accounts.models import User
@@ -10,8 +11,7 @@ from apps.contacts.models import BusinessAccount, Customer, CustomerGroup
 from apps.orders.services import NewItem, create_order
 
 from .admin_scoping import WRONG_COMPANY
-from .models import Company
-from .testing import create_staff, create_store, form_data
+from .testing import create_company, create_staff, create_store, form_data
 
 
 class AdminCompanyLimitTests(TestCase):
@@ -24,7 +24,7 @@ class AdminCompanyLimitTests(TestCase):
         self.customer = Customer.objects.create(company=self.company, first_name='Jane', phone='310 555 0123')
 
         # A differently named company, so "Elsewhere" in a page can only be the store.
-        self.their_store = create_store('Elsewhere', company=Company.objects.create(name='Other Co'))
+        self.their_store = create_store('Elsewhere', company=create_company('Other Co'))
         theirs = self.their_store.company
         self.their_section = Section.objects.create(company=theirs, name='Dry Cleaning')
         self.their_product = Product.objects.create(section=self.their_section, name='Secret', price=D('1.00'))
@@ -47,6 +47,18 @@ class AdminCompanyLimitTests(TestCase):
         self.assertIn(WRONG_COMPANY, response.content.decode())
 
     # Pickers on existing records only offer the record's company.
+
+    def test_product_list_shows_company_and_stores(self):
+        uptown = create_store('Uptown', company=self.company)
+        closed = create_store('Closed Branch', company=self.company)
+        StoreProduct.objects.create(store=closed, product=self.suit, available=False)
+        product_admin = admin.site._registry[Product]
+        suit = product_admin.get_queryset(None).get(pk=self.suit.pk)
+        self.assertEqual(product_admin.company_name(suit), 'Downtown')
+        self.assertEqual(product_admin.store_names(suit), f'{self.store.name}, {uptown.name}')
+        page = self.page('/admin/catalog/product/')
+        self.assertIn('Other Co', page)
+        self.assertIn('Downtown, Uptown', page)
 
     def test_pickers_offer_only_the_records_company(self):
         cases = [

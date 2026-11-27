@@ -5,6 +5,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
+from apps.stores.models import Company
 from apps.stores.testing import create_staff, create_store
 
 from .models import PriceList, PriceListItem, Product, Section
@@ -242,3 +243,31 @@ class CatalogApiTests(CatalogFixture):
             format='json',
         )
         self.assertEqual(response.status_code, 400)
+
+
+class NewCompanyTests(TestCase):
+    def test_new_company_gets_a_store_and_the_default_catalog(self):
+        company = Company.objects.create(name='Fresh Co')
+        self.assertEqual([store.name for store in company.stores.all()], ['Store 1'])
+        self.assertEqual(
+            list(company.sections.values_list('name', 'position', 'retail')),
+            [('Dry Cleaning', 1, False), ('Laundry', 2, False), ('Pressed Only', 3, False),
+             ('Alterations', 4, False), ('Repairs', 5, False), ('Retail', 6, True)],
+        )
+        products = Product.objects.filter(section__company=company)
+        self.assertEqual(products.count(), 30)
+        self.assertEqual(
+            list(products.filter(section__name='Alterations').values_list('name', 'price', 'position')),
+            [('Hem Trousers', D('15.00'), 1), ('Take In Waist', D('20.00'), 2), ('Shorten Sleeves', D('22.00'), 3),
+             ('Replace Zipper', D('18.00'), 4), ('Shorten Skirt', D('10.00'), 5)],
+        )
+        suit = products.get(name='Two-Piece Suit')
+        self.assertEqual((suit.price, suit.pieces_per_unit), (D('14.00'), 2))
+        self.assertEqual(products.get(name='Wash & Fold').pricing_unit, 'weight')
+
+    def test_saving_an_existing_company_adds_nothing(self):
+        company = Company.objects.create(name='Fresh Co')
+        company.name = 'Fresher Co'
+        company.save()
+        self.assertEqual(company.stores.count(), 1)
+        self.assertEqual(company.sections.count(), 6)

@@ -142,7 +142,8 @@ class CompanyAdmin(admin.ModelAdmin):
 @admin.register(Store)
 class StoreAdmin(admin.ModelAdmin):
     form = StoreForm
-    list_display = ('name', 'company', 'city', 'phone', 'timezone', 'turnaround_days')
+    list_display = ('id', 'name', 'company', 'city', 'phone', 'timezone', 'turnaround_days')
+    list_display_links = ('id', 'name')
     list_filter = ('company',)
     fieldsets = (
         ('Name & location', {'fields': (

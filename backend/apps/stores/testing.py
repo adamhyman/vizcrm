@@ -5,9 +5,15 @@ from apps.accounts.models import User
 from .models import Company, Store
 
 
+def create_company(name):
+    """A company with nothing in it: no starter store, sections or products."""
+    # bulk_create sends no signals, so the new-company setup doesn't run.
+    return Company.objects.bulk_create([Company(name=name)])[0]
+
+
 def create_store(name='Main St', company=None, **fields):
-    """A store, in a new company of the same name unless `company` is given."""
-    company = company or Company.objects.create(name=name)
+    """A store, in a new empty company of the same name unless `company` is given."""
+    company = company or create_company(name)
     return Store.objects.create(company=company, name=name, **fields)
 
 
